@@ -1,0 +1,22 @@
+# Dromedraft: browser security policy (server or location context).
+#
+# RENDERED FILE. Never edit the values by hand. Single source of truth:
+#   python3 tools/build_release.py --csp --headers
+# Rendering into this template (container: at build time):
+#   python3 deploy/scripts/render-policy.py \
+#     --template deploy/nginx/snippets/policy.conf.template --out .../policy.conf
+#
+# Example (the hash changes with index.html):
+#   default-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'sha256-N6sW...I3f8='; style-src 'self' 'unsafe-inline';
+#   img-src 'self' data: blob:; connect-src 'self' data: blob:; worker-src 'self'; frame-src 'none';
+#   font-src 'self' data:; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'self'
+#
+# The same headers apply to EVERY response (also *.js): the Tesseract worker
+# takes its CSP from the response of vendor/tesseract/worker.min.js.
+
+set $dromedraft_csp "__CSP__";
+
+# Test pages only (testbed image): inline module scripts, frame the app.
+set $dromedraft_csp_test "__CSP_TEST__";
+
+set $dromedraft_permissions_policy '__PERMISSIONS_POLICY__';

@@ -1,0 +1,8 @@
+* text=auto
+*.bat      text eol=crlf
+*.command  text eol=lf
+*.sh       text eol=lf
+*.png      binary
+*.gif      binary
+# Third-party files stay byte-identical, their checksums are compared.
+app/vendor/**  -text linguist-vendored

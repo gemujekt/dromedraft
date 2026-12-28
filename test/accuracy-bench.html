@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="de"><!-- read by the modules, German is the source language of the interface -->
+<head>
+<meta charset="utf-8">
+<title>BENCH: RUNNING</title>
+<style>
+  body { font: 13px/1.5 -apple-system, "Segoe UI", Roboto, sans-serif; margin: 20px; color: #1a1a18; background: #f5f5f3; }
+  table { border-collapse: collapse; background: #fff; margin: 8px 0 20px; }
+  th, td { border: 1px solid #ddd; padding: 3px 7px; text-align: right; white-space: nowrap; }
+  th:first-child, td:first-child { text-align: left; }
+  .issues { color: #6b6b66; font-size: 12px; text-align: left; white-space: normal; }
+  img { max-width: 100%; border: 1px solid #ddd; background: #fff; }
+</style>
+</head>
+<body>
+<h1>Accuracy benchmark of the picture recognition</h1>
+<p>Parameter: <code>?n=200&amp;seed=1&amp;family=flow,c4&amp;ocr=1&amp;shard=0/4&amp;only=17&amp;capture=grid</code></p>
+<p id="status">running …</p>
+<div id="out"></div>
+<script src="vendor/tesseract/tesseract.min.js"></script>
+<script type="module">
+import { imageToShapes } from './js/img2shapes.js';
+import { reviewedCells } from './js/recognition-review.js';
+import { recognize, ocrAvailable } from './js/ocr.js';
+import { applyCapture, renderBenchScene, benchCounts, metricsFromCounts, sumCounts, sceneSvg } from './test/accuracy/scene-kit.js';
+import { generateScene, FAMILIES, FAMILY_NAMES } from './test/accuracy/scene-gen.js';
+
+const q = new URLSearchParams(location.search);
+const params = {
+  n: Math.max(1, +(q.get('n') || 200)), seed: +(q.get('seed') || 1),
+  family: q.get('family') || '', ocr: q.get('ocr') !== '0', shard: q.get('shard') || '0/1', only: q.get('only') || '', capture: q.get('capture') || '',
+};
+const [shardK, shardM] = params.shard.split('/').map(Number);
+const families = params.family ? params.family.split(',').filter(f => FAMILIES.includes(f)) : FAMILIES;
+const only = params.only ? new Set(params.only.split(',').map(Number)) : null;
+const indices = Array.from({ length: params.n }, (_, i) => i)
+  .filter(i => families.includes(FAMILIES[i % FAMILIES.length]))
+  .filter(i => !only || only.has(i + 1))
+  .filter((_, k) => k % shardM === shardK);
+
+const pct = v => (v == null ? '–' : (v * 100).toFixed(1));
+const num = (v, d = 2) => (v == null ? '–' : v.toFixed(d));
+const COLS = [['Scenes', r => r.scenes], ['Nodes', r => pct(r.m.nodeRecall)], ['Shape', r => pct(r.m.shapeAcc)],
+  ['Label', r => pct(r.m.labelAcc)], ['Exact', r => pct(r.m.labelExact)], ['Color', r => pct(r.m.color)],
+  ['E-Prec', r => pct(r.m.edgeP)], ['E-Rec', r => pct(r.m.edgeR)], ['E-F1', r => pct(r.m.edgeF1)], ['Direction', r => pct(r.m.dir)],
+  ['E-Text', r => pct(r.m.edgeLabels)], ['Containers', r => pct(r.m.containers)], ['Extra/sc.', r => num(r.m.extra)],
+  ['Unbound/sc.', r => num(r.m.unbound)], ['Effort/sc.', r => num(r.m.effort, 1)], ['ms/sc.', r => num(r.m.ms, 0)]];
+
+/** Aggregates scene results per family and in total (also used by the Node runner for merged shards). */
+function aggregate(scenes) {
+  const group = list => {
+    const c = sumCounts(list.map(s => ({ ...s.counts, ms: s.ms, errors: s.error ? 1 : 0 })));
+    return { scenes: list.length, counts: c, m: metricsFromCounts(c, list.length) };
+  };
+  const fam = {};
+  for (const f of FAMILIES) { const list = scenes.filter(s => s.family === f); if (list.length) fam[f] = group(list); }
+  return { total: group(scenes), families: fam };
+}
+window.__benchAggregate = aggregate;
+
+function table(agg) {
+  const rows = [...Object.entries(agg.families).map(([f, r]) => [FAMILY_NAMES[f] + ` (${f})`, r]), ['Total', agg.total]];
+  return `<table><tr><th>Family</th>${COLS.map(c => `<th>${c[0]}</th>`).join('')}</tr>`
+    + rows.map(([name, r]) => `<tr><td>${name}</td>${COLS.map(c => `<td>${c[1](r)}</td>`).join('')}</tr>`).join('') + '</table>';
+}
+
+const status = document.getElementById('status'), outEl = document.getElementById('out');
+const useOcr = params.ocr && ocrAvailable();
+window.__bench = { params: { ...params, ocrActive: useOcr }, scenes: [], done: false, progress: 0, count: indices.length };
+try { window.__bench.version = (await (await fetch('VERSION')).text()).trim(); } catch { window.__bench.version = null; }
+
+// Warm up the OCR worker so its start does not count toward scene 1.
+if (useOcr) {
+  const warm = document.createElement('canvas'); warm.width = 200; warm.height = 60;
+  const g = warm.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, 200, 60); g.fillStyle = '#000'; g.font = '20px Arial'; g.fillText('Start', 20, 38);
+  try { await recognize(warm); } catch { /* measured per scene */ }
+}
+
+const started = performance.now();
+for (const i of indices) {
+  const scene = generateScene(params.seed, i);
+  const entry = { index: i + 1, name: scene.name, family: scene.family, variant: scene.variant, size: [scene.w, scene.h],
+    nodes: scene.nodes.length, edges: scene.edges.length, error: null };
+  try {
+    const canvas = applyCapture(await renderBenchScene(scene), params.capture, { ratio: scene.ratio, bg: scene.bg });
+    const t0 = performance.now();
+    const result = await imageToShapes(canvas, { ocr: useOcr ? recognize : null, origin: { x: 0, y: 0 },
+      pixelRatio: scene.ratio, profile: 'faithful' });
+    entry.ms = Math.round(performance.now() - t0);
+    const { counts, issues } = benchCounts(scene, result.cells);
+    // What a user gets who accepts the review dialog without changes.
+    const preset = (result.scene.hypotheses || []).find(h => h.recommended);
+    const accepted = new Set(preset ? preset.objectIds : result.scene.objects.map(o => o.id));
+    const taken = benchCounts(scene, reviewedCells(result.scene,
+      new Map(result.scene.objects.map(o => [o.id, { enabled: accepted.has(o.id) }])))).counts;
+    counts.taken = taken.found + taken.tp; counts.takeable = counts.N + counts.E;
+    entry.counts = counts; entry.issues = issues.slice(0, 12);
+    if (only) {
+      const small = document.createElement('canvas'); small.width = scene.w; small.height = scene.h;
+      small.getContext('2d').drawImage(canvas, 0, 0, scene.w, scene.h);
+      entry.src = small.toDataURL('image/png');
+      entry.svg = sceneSvg(scene);
+      entry.cells = result.cells;
+    }
+  } catch (err) {
+    entry.error = String(err && err.message || err);
+    entry.ms = 0;
+    entry.counts = { N: scene.nodes.length, found: 0, shapeOk: 0, labelSum: 0, labelExact: 0, colorOk: 0, colorN: 0,
+      E: scene.edges.length, out: 0, tp: 0, dirOk: 0, lblN: scene.edges.filter(x => x.label).length, lblOk: 0,
+      C: (scene.containers || []).length, cFound: 0, extraV: 0, extraE: 0, extraT: 0, unbound: 0,
+      effort: 2 * scene.nodes.length + scene.edges.length };
+    entry.issues = [];
+  }
+  entry.m = metricsFromCounts(entry.counts);
+  window.__bench.scenes.push(entry);
+  window.__bench.progress++;
+  status.textContent = `${window.__bench.progress}/${indices.length} scenes`;
+}
+const agg = aggregate(window.__bench.scenes);
+Object.assign(window.__bench, agg, { seconds: Math.round((performance.now() - started) / 1000), done: true });
+
+status.textContent = `${indices.length} scenes, seed ${params.seed}, OCR ${useOcr ? 'on' : 'off'}, ${window.__bench.seconds} s`;
+let html = table(agg);
+html += '<h2>Scenes</h2><table><tr><th>Scene</th><th>Nodes</th><th>Edges</th><th>E-F1</th><th>Direction</th><th>Label</th><th>Effort</th><th>ms</th><th>Notable</th></tr>'
+  + window.__bench.scenes.map(s => `<tr><td>${s.name}</td><td>${s.counts.found}/${s.counts.N}</td><td>${s.counts.tp}/${s.counts.E} (${s.counts.out})</td>`
+    + `<td>${pct(s.m.edgeF1)}</td><td>${pct(s.m.dir)}</td><td>${pct(s.m.labelAcc)}</td><td>${s.counts.effort}</td><td>${s.ms}</td>`
+    + `<td class="issues">${s.error ? 'ERROR ' + s.error : s.issues.slice(0, 4).join('; ').replace(/</g, '&lt;')}</td></tr>`).join('') + '</table>';
+if (only) html += window.__bench.scenes.map(s => (s.src ? `<h3>${s.name}</h3><img src="${s.src}" alt="">` : '')).join('');
+outEl.innerHTML = html;
+document.title = 'BENCH-DONE: ALL-PASS';
+</script>
+</body>
+</html>

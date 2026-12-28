@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <meta name="theme-color" media="(prefers-color-scheme: light)" content="#f5f5f3">
+  <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#2a2a28">
+  <title>Dromedraft</title>
+  <meta name="description" content="Macht aus dem Bild eines Diagramms ein Diagramm, das sich in draw.io bearbeiten lässt.">
+  <script>
+    /* BUILD:STRIP-START (single-file build runs on file:// by design) */
+    // Opened via file:// (double-clicked HTML)? The browser blocks ES modules
+    // and local asset loading on that origin: explain instead of failing.
+    if (location.protocol === 'file:') {
+      document.addEventListener('DOMContentLoaded', function () {
+        delete document.documentElement.dataset.translating;
+        document.body.innerHTML = '<div style="max-width:560px;margin:80px auto;padding:24px 28px;'
+          + 'font:15px/1.6 -apple-system,Segoe UI,Roboto,sans-serif;border:1px solid #d1d5db;border-radius:8px;">'
+          + '<h1 style="font-size:18px;margin:0 0 10px;">Bitte über das Startskript öffnen</h1>'
+          + '<p>Dromedraft braucht eine <code>localhost</code>-Adresse, '
+          + 'weil der Browser Bildschirmaufnahme und App-Module für direkt geöffnete Dateien sperrt.</p>'
+          + '<p><strong>macOS:</strong> Doppelklick auf <code>Start Dromedraft.command</code><br>'
+          + '<strong>Windows:</strong> Doppelklick auf <code>Start Dromedraft.bat</code></p>'
+          + '<p>Details stehen in der Datei <code>anleitung.html</code>.</p>'
+          + '<p lang="en"><strong>English:</strong> Please start Dromedraft with <code>Start Dromedraft.command</code> (macOS) '
+          + 'or <code>Start Dromedraft.bat</code> (Windows). Details are in <code>manual.html</code>.</p></div>';
+      });
+    }
+    /* BUILD:STRIP-END */
+    // Stamp the theme early so tokens resolve before first paint
+    // (design system contract; falls back to prefers-color-scheme without JS).
+    (function () {
+      var t = null;
+      try { t = localStorage.getItem('dromedraft.theme'); } catch (e) { /* storage blocked */ }
+      if (t !== 'light' && t !== 'dark') {
+        t = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+      }
+      document.documentElement.dataset.theme = t;
+    })();
+    // The page is written in German. For another language it stays hidden
+    // until the app has put in the texts, so German never flashes up.
+    (function () {
+      var language = /[?&]lang=(de|en)\b/.exec(location.search);
+      try { language = language ? language[1] : localStorage.getItem('dromedraft.language'); } catch (e) { language = language && language[1]; }
+      if (language !== 'en') return;
+      var root = document.documentElement;
+      root.lang = language;
+      root.dataset.translating = '';
+      setTimeout(function () { delete root.dataset.translating; }, 4000);
+    })();
+  </script>
+  <link rel="stylesheet" href="css/app.css">
+  <link rel="icon" href="assets/dromedraft.svg" type="image/svg+xml">
+  <link rel="manifest" href="manifest.webmanifest">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-mark" aria-hidden="true">
+        <svg viewBox="2 2 62 60" xmlns="http://www.w3.org/2000/svg">
+          <path d="M9 29A13.5 13.5 0 0 1 36 29Z" fill="var(--mark-sand)"/>
+          <path d="M4 29H40V41H4Z" fill="var(--mark-green)"/>
+          <path d="M4 41H12V61H4ZM32 41H40V61H32Z" fill="var(--mark-blue)"/>
+          <path d="M40 41A10 10 0 0 0 50 31V16H40Z" fill="var(--mark-clay)"/>
+          <path d="M40 17V11A8 8 0 0 1 48 3H54A9 9 0 0 1 63 12V21H56L52 17Z" fill="var(--mark-green)"/>
+          <circle cx="49" cy="10.5" r="3.4" fill="var(--mark-eye)"/>
+        </svg>
+      </span>
+      <h1 class="brand-name" translate="no">Dromedraft</h1>
+      <span class="brand-sub">Diagramme aus Bildschirm, Bild und Text</span>
+      <span id="doc-name" class="doc-name" hidden><span id="doc-name-text" class="doc-name-text"></span><span class="doc-dirty" aria-hidden="true"></span></span>
+    </div>
+    <div id="status" class="status" role="status" aria-live="polite"></div>
+    <nav class="top-actions">
+      <button id="btn-new" class="btn btn-ghost" title="Leeres Diagramm beginnen">Neu</button>
+      <button id="btn-open" class="btn">Öffnen…</button>
+      <button id="btn-save" class="btn">Speichern</button>
+      <div class="menu-wrap">
+        <button id="btn-export" class="btn" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="export-menu" title="Als Bild exportieren oder in die Zwischenablage kopieren">
+          Exportieren
+          <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
+        </button>
+        <div id="export-menu" class="menu" role="menu" aria-labelledby="btn-export" hidden>
+          <button type="button" role="menuitem" tabindex="-1" data-export="png">PNG-Bild<span>bleibt als Diagramm importierbar</span></button>
+          <button type="button" role="menuitem" tabindex="-1" data-export="svg">SVG-Vektorgrafik<span>bleibt als Diagramm importierbar</span></button>
+          <div class="menu-sep" role="separator"></div>
+          <button type="button" role="menuitem" tabindex="-1" data-export="copy-png">Bild kopieren<span>zum Einfügen in Folien, Chat oder Wiki</span></button>
+          <button type="button" role="menuitem" tabindex="-1" data-export="copy-xml">draw.io-Daten kopieren<span>zum Einfügen in draw.io oder Confluence</span></button>
+        </div>
+      </div>
+      <span class="top-sep" aria-hidden="true"></span>
+      <a class="btn btn-ghost" href="anleitung.html" target="_blank" rel="noopener">Handbuch</a>
+      <div class="menu-wrap">
+        <button id="btn-language" class="btn btn-ghost btn-language" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="language-menu" translate="no">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18"/><path d="M12 3c2.6 2.7 3.9 5.8 3.9 9s-1.3 6.3-3.9 9c-2.6-2.7-3.9-5.8-3.9-9S9.4 5.7 12 3Z"/></svg>
+          <span class="language-current">DE</span>
+          <svg class="language-arrow" viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
+        </button>
+        <div id="language-menu" class="menu language-menu" role="menu" aria-label="Sprache" translate="no" hidden></div>
+      </div>
+      <button id="btn-theme" class="btn btn-ghost btn-icon">
+        <svg class="icon-moon" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+        <svg class="icon-sun" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>
+      </button>
+    </nav>
+  </header>
+
+  <div class="layout">
+    <aside class="sidebar">
+      <section class="card card-capture">
+        <h2>Aufnehmen</h2>
+        <p class="fine">Tab, Fenster oder Bildschirm wählen. Aufgenommen wird ein einzelnes Standbild.</p>
+        <button id="btn-capture" class="btn btn-primary btn-big">
+          <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="M4 5h16a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-6v2h3a1 1 0 1 1 0 2H7a1 1 0 1 1 0-2h3v-2H4a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2Zm0 2v9h16V7H4Z"/></svg>
+          Fenster / Tab aufnehmen
+        </button>
+        <button id="btn-recrop" class="btn btn-big" hidden title="Weiteren Ausschnitt aus der letzten Aufnahme übernehmen, ohne neu aufzunehmen">Aus letzter Aufnahme ausschneiden</button>
+        <button id="btn-reopen-review" class="btn btn-big" type="button" hidden title="Den Prüf-Dialog der letzten Erkennung mit den zuletzt getroffenen Entscheidungen erneut öffnen">Letzte Prüfung wieder öffnen</button>
+      </section>
+
+      <section class="card card-text" aria-labelledby="text-title">
+        <h2 id="text-title">Text → Diagramm</h2>
+        <p class="fine" id="text-help">Pfeilnotation, Mermaid-Flowchart, C4-Modell, Kantenliste, Gliederung oder Schrittliste einfügen oder tippen.</p>
+        <textarea id="text-input" rows="7" spellcheck="false" aria-labelledby="text-title" aria-describedby="text-help text-feedback" placeholder="Browser -> API-Gateway: HTTPS&#10;API-Gateway -> Auth-Service&#10;API-Gateway -> Bestell-Service&#10;Bestell-Service -> Datenbank"></textarea>
+        <div id="text-feedback" class="text-feedback" hidden></div>
+        <div id="text-restore" class="text-restore" hidden>
+          <span>Der bisherige Text wurde ersetzt.</span>
+          <button id="btn-text-restore" class="btn btn-ghost btn-small" type="button">Vorherigen Text wiederherstellen</button>
+        </div>
+        <details class="text-examples">
+          <summary>Schreibweisen</summary>
+          <div id="text-examples-list" class="text-examples-list"></div>
+        </details>
+        <label id="text-replace-row" class="check text-replace" hidden><input id="text-replace" type="checkbox"> Vorherige Texteinfügung ersetzen</label>
+        <button id="btn-text" class="btn btn-primary">Diagramm erzeugen</button>
+      </section>
+
+      <section class="card card-info">
+        <h2>Einfügen &amp; Ablegen</h2>
+        <p class="fine"><kbd id="paste-key" translate="no">Strg+V</kbd> fügt Bilder und Text ein. Dateien lassen sich auf das Fenster ziehen.</p>
+        <p class="fine format-list" id="format-list" translate="no"><code>.drawio</code> <code>.xml</code> <code>.png</code> <code>.jpg</code> <code>.gif</code> <code>.webp</code> <code>.svg</code> <code>.pdf</code> <code>.pptx</code> <code>.html</code> <code>.txt</code> <code>.md</code></p>
+        <p class="fine">Exporte aus draw.io (PNG, SVG) werden verlustfrei als Diagramm übernommen.</p>
+      </section>
+
+      <footer id="site-links" class="site-links" hidden>
+        <a id="link-imprint" target="_blank" rel="noopener" hidden>Impressum</a>
+        <a id="link-privacy" target="_blank" rel="noopener" hidden>Datenschutz</a>
+      </footer>
+    </aside>
+
+    <main class="editor-wrap">
+      <section id="view-panel" class="view-panel" aria-labelledby="view-title">
+        <header>
+          <div><strong id="view-title">Diagramm</strong><span id="view-summary">Diagramm wird vorbereitet …</span></div>
+          <button id="btn-drawio" class="btn btn-primary" type="button" title="Das Diagramm in einem neuen Tab an draw.io übergeben und dort bearbeiten">
+            In draw.io öffnen
+            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h6v6"/><path d="M20 4 11 13"/><path d="M18 14v4a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4"/></svg>
+          </button>
+        </header>
+        <div class="view-toolbar" role="group" aria-label="Werkzeuge der Diagrammansicht">
+          <div class="view-tool-group">
+            <button id="btn-view-undo" class="btn btn-ghost btn-icon" type="button" aria-label="Rückgängig" disabled>
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 14 4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-3"/></svg>
+            </button>
+            <button id="btn-view-redo" class="btn btn-ghost btn-icon" type="button" aria-label="Wiederholen" disabled>
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 14 5-5-5-5"/><path d="M20 9H9a5 5 0 0 0 0 10h3"/></svg>
+            </button>
+          </div>
+          <button id="btn-view-remove" class="btn btn-ghost" type="button" title="Die zuletzt eingefügte Gruppe aus dem Diagramm entfernen" disabled>Letzte Einfügung entfernen</button>
+          <div class="view-tool-group view-zoom">
+            <button id="btn-view-zoom-out" class="btn btn-ghost btn-icon" type="button" aria-label="Verkleinern" title="Verkleinern (−)">
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><line x1="5" y1="12" x2="19" y2="12"/></svg>
+            </button>
+            <output id="view-zoom-level" class="view-zoom-level" translate="no" aria-label="Zoomstufe">100 %</output>
+            <button id="btn-view-zoom-in" class="btn btn-ghost btn-icon" type="button" aria-label="Vergrößern" title="Vergrößern (+)">
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+            </button>
+            <button id="btn-view-fit" class="btn btn-ghost" type="button" title="Ganzes Diagramm zeigen (0)">Einpassen</button>
+          </div>
+        </div>
+        <div id="view-canvas" class="view-canvas" tabindex="0" aria-label="Diagrammvorschau" aria-describedby="view-hint"></div>
+        <div id="view-empty" class="view-empty" hidden>
+          <h2>Vom Bild zum Diagramm</h2>
+          <ol class="empty-steps">
+            <li>
+              <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2"/><circle cx="12" cy="12" r="3.2"/></svg>
+              <strong>Aufnehmen</strong>
+              <span>Ein Fenster aufnehmen, ein Bild einfügen oder eine Datei ablegen.</span>
+            </li>
+            <li>
+              <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="8" height="14" rx="1.5"/><rect x="13" y="5" width="8" height="14" rx="1.5"/><path d="m15 12 1.4 1.5L19 10.5"/></svg>
+              <strong>Prüfen</strong>
+              <span>Vorlage und Ergebnis vergleichen, Texte und Pfeile korrigieren.</span>
+            </li>
+            <li>
+              <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3.5" width="8" height="6" rx="1.2"/><rect x="13" y="14.5" width="8" height="6" rx="1.2"/><path d="M7 9.5v8h6"/></svg>
+              <strong>Weiterarbeiten</strong>
+              <span>In draw.io öffnen, speichern oder als Bild exportieren.</span>
+            </li>
+          </ol>
+          <div class="empty-actions">
+            <button id="btn-demo" class="btn" type="button" title="Ein eingebautes Architekturbild erkennen lassen">Mit Beispielbild ausprobieren</button>
+            <a class="help-link" href="anleitung.html#erkennung" target="_blank" rel="noopener">So liest Dromedraft Bilder</a>
+          </div>
+        </div>
+        <p id="view-hint">Ziehen verschiebt die Ansicht, Strg + Mausrad oder Plus und Minus zoomen, 0 passt ein.<span id="view-hint-drawio"> Zum freien Bearbeiten in draw.io öffnen.</span></p>
+      </section>
+      <div id="flow-notice" class="flow-notice" role="status" aria-live="polite" hidden>
+        <p class="flow-notice-text"></p>
+        <div class="flow-notice-actions"></div>
+        <button class="flow-notice-close btn btn-ghost btn-icon" type="button" aria-label="Hinweis schließen" title="Hinweis schließen">
+          <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><line x1="6" y1="6" x2="18" y2="18"/><line x1="18" y1="6" x2="6" y2="18"/></svg>
+        </button>
+      </div>
+    </main>
+  </div>
+
+  <div id="drop-hint" class="drop-hint" hidden>
+    <div class="drop-box">Datei loslassen zum Importieren</div>
+  </div>
+
+  <!-- accept is set from IMPORT_FORMATS in app.js (single source); kept in sync here for completeness. -->
+  <input id="file-input" type="file" accept=".drawio,.xml,.png,.jpg,.jpeg,.gif,.webp,.svg,.pdf,.pptx,.html,.htm,.txt,.md" multiple hidden>
+
+
+  <!-- Vendored OCR engine (optional; the app works without it). -->
+  <script src="vendor/tesseract/tesseract.min.js"></script>
+  <script type="module" src="js/app.js?v=1.0.0"></script>
+</body>
+</html>

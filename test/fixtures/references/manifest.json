@@ -1,0 +1,290 @@
+{
+  "schemaVersion": 1,
+  "description": "Expected content of the reference pictures. tools/reference-images.mjs draws them.",
+  "fixtures": [
+    {
+      "id": "c4-model",
+      "title": "C4 model with dashed relations",
+      "file": "01-c4-model.png",
+      "expected": {
+        "mode": "diagram",
+        "shapes": [10, 12],
+        "edges": [9, 11],
+        "freeLines": [0, 1],
+        "labelsMin": 11,
+        "uncertainRatioMax": 0.15,
+        "structuralIntegrityMin": 0.8,
+        "requiredNodes": [
+          { "label": "Developer", "type": "rect" },
+          { "label": "Git Repository", "type": "rect" },
+          { "label": "Build Server", "type": "rect" },
+          { "label": "Artifact Registry", "type": "cylinder" },
+          { "label": "Staging", "type": "rect" },
+          { "label": "Production", "type": "rect" },
+          { "label": "Monitoring", "type": "rect" },
+          { "label": "Bug Ticket", "type": "rect" }
+        ],
+        "requiredEdges": [
+          { "source": "Developer", "target": "Git Repository", "directed": true },
+          { "source": "Git Repository", "target": "Build Server", "directed": true },
+          { "source": "Artifact Registry", "target": "Staging", "directed": true },
+          { "source": "Production", "target": "Monitoring", "directed": false },
+          { "source": "Staging", "target": "Bug Ticket", "directed": true },
+          { "source": "Bug Ticket", "target": "Git Repository", "directed": true }
+        ]
+      }
+    },
+    {
+      "id": "cloud-icons",
+      "title": "Cloud architecture with icons",
+      "file": "02-cloud-icons.png",
+      "expected": {
+        "mode": "diagram",
+        "shapes": [14, 16],
+        "edges": [9, 11],
+        "freeLines": [0, 1],
+        "labelsMin": 18,
+        "uncertainRatioMax": 0.15,
+        "structuralIntegrityMin": 0.8,
+        "requiredNodes": [
+          { "label": "Device A", "type": "image" },
+          { "label": "Device B", "type": "image" },
+          { "label": "Device C", "type": "image" },
+          { "label": "Edge Gateway", "type": "image" },
+          { "label": "Internet", "type": "image" },
+          { "label": "IoT Hub", "type": "image" },
+          { "label": "Rule Engine", "type": "image" },
+          { "label": "Time Series DB", "type": "image" },
+          { "label": "Dashboard", "type": "image" },
+          { "label": "Operator", "type": "image" },
+          { "label": "Update Service", "type": "image" }
+        ],
+        "requiredEdges": [
+          { "source": "Device A", "target": "Edge Gateway", "directed": true },
+          { "source": "Device B", "target": "Edge Gateway", "label": "Zigbee", "directed": true },
+          { "source": "Device C", "target": "Edge Gateway", "directed": false },
+          { "source": "Edge Gateway", "target": "Internet", "directed": false },
+          { "source": "Internet", "target": "IoT Hub", "directed": false },
+          { "source": "IoT Hub", "target": "Rule Engine", "directed": true },
+          { "source": "IoT Hub", "target": "Time Series DB", "directed": true },
+          { "source": "Rule Engine", "target": "Dashboard", "directed": true },
+          { "source": "Operator", "target": "Update Service", "directed": true },
+          { "source": "Update Service", "target": "IoT Hub", "directed": true }
+        ]
+      }
+    },
+    {
+      "id": "whiteboard",
+      "title": "Whiteboard style with uneven lines",
+      "file": "03-whiteboard.png",
+      "expected": {
+        "mode": "diagram",
+        "shapes": [12, 14],
+        "edges": [9, 11],
+        "freeLines": [0, 1],
+        "labelsMin": 18,
+        "uncertainRatioMax": 0.15,
+        "structuralIntegrityMin": 0.8,
+        "requiredNodes": [
+          { "label": "CRM System", "type": "rect" },
+          { "label": "ERP System", "type": "rect" },
+          { "label": "Sensor Data", "type": "rect" },
+          { "label": "Ingestion", "type": "rect" },
+          { "label": "Raw Zone", "type": "ellipse" },
+          { "label": "Curated Zone", "type": "ellipse" },
+          { "label": "Transformation", "type": "rect" },
+          { "label": "Data Warehouse", "type": "ellipse" },
+          { "label": "Reporting", "type": "rect" },
+          { "label": "ML Models", "type": "rect" },
+          { "label": "Data Catalog", "type": "rect" }
+        ],
+        "requiredEdges": [
+          { "source": "CRM System", "target": "Ingestion", "label": "batch", "directed": true },
+          { "source": "ERP System", "target": "Ingestion", "label": "batch", "directed": true },
+          { "source": "Sensor Data", "target": "Ingestion", "label": "stream", "directed": false },
+          { "source": "Ingestion", "target": "Raw Zone", "directed": true },
+          { "source": "Raw Zone", "target": "Transformation", "directed": true },
+          { "source": "Transformation", "target": "Curated Zone", "directed": true },
+          { "source": "Transformation", "target": "Data Warehouse", "label": "load", "directed": true },
+          { "source": "Data Warehouse", "target": "Reporting", "label": "SQL", "directed": true },
+          { "source": "Data Warehouse", "target": "ML Models", "label": "features", "directed": true },
+          { "source": "Curated Zone", "target": "Data Catalog", "directed": false }
+        ]
+      }
+    },
+    {
+      "id": "flowchart",
+      "title": "Flowchart with decisions",
+      "file": "04-flowchart.png",
+      "expected": {
+        "mode": "diagram",
+        "shapes": [11, 13],
+        "edges": [10, 12],
+        "freeLines": [0, 1],
+        "labelsMin": 18,
+        "uncertainRatioMax": 0.15,
+        "structuralIntegrityMin": 0.8,
+        "requiredNodes": [
+          { "label": "Policyholder", "type": "image" },
+          { "label": "Claim Form", "type": "rect" },
+          { "label": "Complete?", "type": "rhombus" },
+          { "label": "Request Documents", "type": "rect" },
+          { "label": "Assessment", "type": "rect" },
+          { "label": "Covered?", "type": "rhombus" },
+          { "label": "Rejection", "type": "rect" },
+          { "label": "Payout", "type": "rect" },
+          { "label": "Claims File", "type": "cylinder" },
+          { "label": "Fraud Check", "type": "rect" },
+          { "label": "Mail Service", "type": "rect" }
+        ],
+        "requiredEdges": [
+          { "source": "Policyholder", "target": "Claim Form", "label": "fills", "directed": true },
+          { "source": "Claim Form", "target": "Complete?", "directed": true },
+          { "source": "Complete?", "target": "Assessment", "label": "Yes", "directed": true },
+          { "source": "Complete?", "target": "Request Documents", "label": "No", "directed": true },
+          { "source": "Assessment", "target": "Covered?", "directed": true },
+          { "source": "Assessment", "target": "Claims File", "label": "stores", "directed": true },
+          { "source": "Covered?", "target": "Payout", "label": "Yes", "directed": true },
+          { "source": "Covered?", "target": "Fraud Check", "label": "No", "directed": true },
+          { "source": "Fraud Check", "target": "Rejection", "directed": true },
+          { "source": "Rejection", "target": "Mail Service", "label": "sends", "directed": true },
+          { "source": "Request Documents", "target": "Claim Form", "directed": true }
+        ]
+      }
+    },
+    {
+      "id": "dark-theme",
+      "title": "Dark background",
+      "file": "05-dark-theme.png",
+      "expected": {
+        "mode": "diagram",
+        "shapes": [11, 13],
+        "edges": [9, 11],
+        "freeLines": [0, 1],
+        "labelsMin": 17,
+        "uncertainRatioMax": 0.15,
+        "structuralIntegrityMin": 0.8,
+        "requiredNodes": [
+          { "label": "Employee", "type": "image" },
+          { "label": "Browser", "type": "rect" },
+          { "label": "Identity Provider", "type": "rect" },
+          { "label": "User Directory", "type": "cylinder" },
+          { "label": "MFA Service", "type": "rect" },
+          { "label": "HR Portal", "type": "rect" },
+          { "label": "Company Wiki", "type": "rect" },
+          { "label": "Policy Store", "type": "cylinder" },
+          { "label": "Audit Log", "type": "cylinder" },
+          { "label": "Security Team", "type": "image" }
+        ],
+        "requiredEdges": [
+          { "source": "Employee", "target": "Browser", "label": "opens", "directed": true },
+          { "source": "Browser", "target": "Identity Provider", "label": "OIDC", "directed": true },
+          { "source": "Browser", "target": "HR Portal", "label": "SAML", "directed": true },
+          { "source": "Identity Provider", "target": "User Directory", "label": "LDAP", "directed": true },
+          { "source": "Identity Provider", "target": "MFA Service", "directed": true },
+          { "source": "HR Portal", "target": "Company Wiki", "directed": false },
+          { "source": "MFA Service", "target": "Policy Store", "label": "check", "directed": true },
+          { "source": "Policy Store", "target": "Audit Log", "label": "events", "directed": true },
+          { "source": "Security Team", "target": "Audit Log", "directed": true },
+          { "source": "Company Wiki", "target": "Policy Store", "directed": true }
+        ]
+      }
+    },
+    {
+      "id": "swimlanes",
+      "title": "Architecture with areas",
+      "file": "06-swimlanes.png",
+      "expected": {
+        "mode": "diagram",
+        "shapes": [11, 13],
+        "edges": [10, 12],
+        "freeLines": [0, 1],
+        "labelsMin": 18,
+        "uncertainRatioMax": 0.15,
+        "structuralIntegrityMin": 0.8,
+        "requiredNodes": [
+          { "label": "Customer", "type": "image" },
+          { "label": "Web App", "type": "rect" },
+          { "label": "Mobile App", "type": "rect" },
+          { "label": "API Gateway", "type": "rect" },
+          { "label": "Catalog Service", "type": "rect" },
+          { "label": "Order Service", "type": "rect" },
+          { "label": "Payment Service", "type": "rect" },
+          { "label": "Catalog DB", "type": "cylinder" },
+          { "label": "Order DB", "type": "cylinder" },
+          { "label": "Payment Provider", "type": "rect" }
+        ],
+        "requiredEdges": [
+          { "source": "Customer", "target": "Web App", "label": "uses", "directed": true },
+          { "source": "Customer", "target": "Mobile App", "label": "uses", "directed": true },
+          { "source": "Web App", "target": "API Gateway", "directed": true },
+          { "source": "Mobile App", "target": "API Gateway", "directed": true },
+          { "source": "API Gateway", "target": "Catalog Service", "directed": true },
+          { "source": "API Gateway", "target": "Order Service", "directed": true },
+          { "source": "API Gateway", "target": "Payment Service", "directed": true },
+          { "source": "Catalog Service", "target": "Catalog DB", "label": "reads", "directed": true },
+          { "source": "Order Service", "target": "Order DB", "label": "writes", "directed": true },
+          { "source": "Payment Service", "target": "Payment Provider", "label": "charge", "directed": true },
+          { "source": "Order Service", "target": "Payment Service", "directed": true }
+        ]
+      }
+    },
+    {
+      "id": "radial",
+      "title": "Radial diagram",
+      "file": "07-radial.png",
+      "expected": {
+        "mode": "radial",
+        "shapes": [9, 9],
+        "contours": [9, 9],
+        "edges": [0, 0],
+        "freeLines": [0, 0],
+        "labelsMin": 9,
+        "requiredTexts": ["Strategy", "Design", "Release", "Learn", "Product"],
+        "uncertainRatioMax": 0.25
+      }
+    },
+    {
+      "id": "tiles",
+      "title": "Nested tiles",
+      "file": "08-tiles.png",
+      "expected": {
+        "mode": "diagram",
+        "shapes": [28, 28],
+        "edges": [0, 0],
+        "freeLines": [0, 0],
+        "labelsMin": 28,
+        "requiredTexts": ["Capability Map", "Purchasing", "Payroll"],
+        "uncertainRatioMax": 0.1
+      }
+    },
+    {
+      "id": "timeline",
+      "title": "Schedule with bars",
+      "file": "09-timeline.png",
+      "expected": {
+        "mode": "diagram",
+        "shapes": [7, 7],
+        "edges": [0, 0],
+        "freeLines": [0, 0],
+        "labelsMin": 24,
+        "requiredTexts": ["Roadmap", "Discovery", "Phase 3", "Dec"],
+        "uncertainRatioMax": 0.1
+      }
+    },
+    {
+      "id": "regions",
+      "title": "Free outlines",
+      "file": "10-regions.png",
+      "expected": {
+        "mode": "vector-artwork",
+        "shapes": [24, 28],
+        "contours": [24, 28],
+        "edges": [0, 0],
+        "freeLines": [0, 0],
+        "labelsMin": 0,
+        "uncertainRatioMax": 0.1
+      }
+    }
+  ]
+}

@@ -1,0 +1,23 @@
+# Build results
+/dist/
+/dist-html/
+/dist-web/
+/build/
+/tools/scratch/
+__pycache__/
+*.pyc
+node_modules/
+
+# Systems and editors
+.DS_Store
+Thumbs.db
+/.*/
+!/.github/
+
+# Local configuration and secrets
+/app/dromedraft.config.json
+.env
+.env.*
+*.pem
+*.key
+*.pfx

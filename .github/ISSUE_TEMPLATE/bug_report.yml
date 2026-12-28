@@ -1,0 +1,31 @@
+name: A diagram comes out wrong, or something does not work
+description: Report a wrong result or a problem
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: You can write in English or German.
+  - type: textarea
+    id: expected
+    attributes:
+      label: What did you expect, and what happened?
+    validations:
+      required: true
+  - type: textarea
+    id: picture
+    attributes:
+      label: Picture
+      description: Drop the picture here if you may publish it. Otherwise redraw the part that fails.
+  - type: checkboxes
+    id: rights
+    attributes:
+      label: Rights
+      options:
+        - label: I may publish the attached picture, and it contains no confidential names.
+  - type: input
+    id: version
+    attributes:
+      label: Version and browser
+      placeholder: 1.0.0, Chrome 143, macOS
+    validations:
+      required: true

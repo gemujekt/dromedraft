@@ -1,0 +1,80 @@
+# Tests every change and publishes the app on GitHub Pages.
+#
+# One-time setup: Settings > Pages > Build and deployment > Source: GitHub Actions.
+# Until then only the tests run. "Run workflow" publishes at any time.
+#
+# Optional repository variables (Settings > Secrets and variables > Actions > Variables):
+#   IMPRINT_URL, PRIVACY_URL   shown as links in the app and the manual
+
+name: Test and publish
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pages-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - name: Check versions, module list and security policy
+        run: python3 tools/build_release.py --check
+      - name: Recognize the reference pictures
+        run: |
+          python3 serve.py 8017 &
+          sleep 2
+          node tools/headless-test.mjs reference-test.html --base http://localhost:8017
+      - name: Test the parts
+        run: node tools/headless-test.mjs test.html --base http://localhost:8017
+      - name: Use the website with mouse and keyboard
+        run: |
+          python3 tools/build_web.py --out build/web
+          python3 tools/static-site.py build/web/website 8020 /dromedraft/ &
+          sleep 2
+          node tools/e2e.mjs --base http://localhost:8020/dromedraft --jobs 2
+
+  publish:
+    needs: test
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && (github.event_name == 'workflow_dispatch' || github.event.repository.has_pages)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - id: pages
+        uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
+      - name: Build the website
+        env:
+          SITE_URL: ${{ steps.pages.outputs.base_url }}
+          IMPRINT_URL: ${{ vars.IMPRINT_URL }}
+          PRIVACY_URL: ${{ vars.PRIVACY_URL }}
+        run: python3 tools/build_web.py --out build/web --url "$SITE_URL" --imprint "$IMPRINT_URL" --privacy "$PRIVACY_URL"
+      - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
+        with:
+          path: build/web/website
+      - id: deployment
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1

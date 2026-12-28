@@ -1,0 +1,6 @@
+{
+  "_note": "Example of the optional configuration of Dromedraft. To use it, save it as dromedraft.config.json in the same folder as index.html. drawioUrl: address that receives the diagram from \"Open in draw.io\", for example your own draw.io instance (http/https only). false hides the handover, saving and exporting stay. Without the file https://app.diagrams.net applies. An invalid address also hides the handover. imprintUrl and privacyUrl: addresses of legal notice and privacy policy, they appear as links in the application and the manual. Fields that start with _ and unknown fields are ignored.",
+  "drawioUrl": "https://drawio.example.org",
+  "imprintUrl": "https://www.example.org/legal-notice",
+  "privacyUrl": "https://www.example.org/privacy"
+}

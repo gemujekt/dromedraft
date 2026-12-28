@@ -1,0 +1,56 @@
+# Dromedraft on web hosting with Apache.
+#
+# Applies to the folder of this file and its subfolders.
+# build_web.py fills in the security policy (__*__). After changes of your own
+# to index.html, anleitung.html or manual.html build the web package again,
+# otherwise the browser blocks the changed scripts.
+
+DirectoryIndex index.html
+
+<IfModule mod_rewrite.c>
+  RewriteEngine On
+  # Capture and offline use need HTTPS.
+  RewriteCond %{HTTPS} !=on
+  RewriteCond %{SERVER_PORT} !=443
+  RewriteCond %{HTTP:X-Forwarded-Proto} !=https
+  RewriteCond %{HTTP_HOST} !^(localhost|127\.0\.0\.1)(:\d+)?$
+  RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [R=301,L]
+  # No directory listings
+  RewriteCond %{REQUEST_FILENAME} -d
+  RewriteCond %{REQUEST_FILENAME}/index.html !-f
+  RewriteRule ^ - [F,L]
+</IfModule>
+
+<IfModule mod_mime.c>
+  AddType text/javascript .js
+  AddType application/manifest+json .webmanifest
+  AddType application/json .json
+  AddType image/svg+xml .svg
+  AddCharset utf-8 .html .css .js .json .svg .webmanifest .txt
+  # Language data of the text recognition: deliver unchanged, without Content-Encoding
+  RemoveEncoding .gz
+  AddType application/octet-stream .gz
+</IfModule>
+
+<IfModule mod_headers.c>
+  Header always set Content-Security-Policy "__CSP__"
+  Header always set Permissions-Policy "__PERMISSIONS_POLICY__"
+  Header always set X-Content-Type-Options "nosniff"
+  Header always set Referrer-Policy "no-referrer"
+  Header always set X-Frame-Options "SAMEORIGIN"
+  Header always set Cross-Origin-Resource-Policy "same-origin"
+  # allow-popups: draw.io answers from its own window.
+  Header always set Cross-Origin-Opener-Policy "same-origin-allow-popups"
+  # Check files on every request, so updates take effect at once
+  Header always set Cache-Control "no-cache"
+  # Forces browsers to use HTTPS for one year, for the whole domain.
+  # Only turn it on when everything there runs over HTTPS:
+  # Header always set Strict-Transport-Security "max-age=31536000"
+</IfModule>
+
+# Compresses text where the provider allows it.
+<IfModule mod_deflate.c>
+  <IfModule mod_filter.c>
+    AddOutputFilterByType DEFLATE text/html text/css text/javascript application/javascript application/json application/manifest+json image/svg+xml
+  </IfModule>
+</IfModule>

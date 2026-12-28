@@ -1,0 +1,17 @@
+# Build context = repository root. BuildKit uses this file automatically for
+# "docker build -f deploy/docker/Dockerfile ." (Dockerfile-specific ignore).
+# The runtime allowlist itself is enforced by deploy/scripts/package-runtime.sh;
+# this file only keeps the context small and free of release archives.
+.git
+.github
+.*
+**/.DS_Store
+dist
+dist-html
+docs
+tools/*
+!tools/build_*.py
+node_modules
+*.zip
+deploy/azure
+deploy/iis

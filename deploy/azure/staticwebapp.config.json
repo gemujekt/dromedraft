@@ -1,0 +1,29 @@
+{
+  "trailingSlash": "auto",
+  "globalHeaders": {
+    "Content-Security-Policy": "__CSP__",
+    "Permissions-Policy": "__PERMISSIONS_POLICY__",
+    "Strict-Transport-Security": "max-age=31536000",
+    "X-Content-Type-Options": "nosniff",
+    "Referrer-Policy": "no-referrer",
+    "Cross-Origin-Opener-Policy": "same-origin-allow-popups",
+    "Cross-Origin-Resource-Policy": "same-origin",
+    "X-Frame-Options": "SAMEORIGIN",
+    "Cache-Control": "no-cache"
+  },
+  "mimeTypes": {
+    ".webmanifest": "application/manifest+json",
+    ".wasm": "application/wasm",
+    ".gz": "application/octet-stream"
+  },
+  "routes": [
+    { "route": "/test.html", "statusCode": 404 },
+    { "route": "/reference-test.html", "statusCode": 404 },
+    { "route": "/accuracy-bench.html", "statusCode": 404 },
+    { "route": "/test/*", "statusCode": 404 },
+    { "route": "/tools/*", "statusCode": 404 },
+    { "route": "/deploy/*", "statusCode": 404 },
+    { "route": "/docs/*", "statusCode": 404 },
+    { "route": "/*.{py,md,mjs,sh,bat,command,zip}", "statusCode": 404 }
+  ]
+}

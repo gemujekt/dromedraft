@@ -1,0 +1,25 @@
+{
+  "name": "Dromedraft",
+  "short_name": "Dromedraft",
+  "description": "Macht aus dem Bild eines Diagramms ein Diagramm, das sich in draw.io bearbeiten lässt.",
+  "lang": "de",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f5f5f3",
+  "theme_color": "#f5f5f3",
+  "icons": [
+    {
+      "src": "assets/dromedraft.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    },
+    {
+      "src": "assets/dromedraft-app.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "maskable"
+    }
+  ]
+}

@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: User guide
+    url: https://gemujekt.github.io/dromedraft/manual.html
+    about: Functions, notations and solutions for common problems, in English and German.
+  - name: Report a vulnerability (private)
+    url: https://github.com/gemujekt/dromedraft/security/policy
+    about: Please never report vulnerabilities in a public issue.

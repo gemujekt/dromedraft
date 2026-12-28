@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="de"><!-- read by the modules, German is the source language of the interface -->
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>REFERENCES: RUNNING</title>
+  <style>
+    :root { font: 14px/1.45 system-ui, sans-serif; color-scheme: light dark; }
+    body { max-width: 1120px; margin: 32px auto; padding: 0 20px 60px; }
+    h1 { font-size: 22px; } #summary { font-weight: 650; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit,minmax(300px,1fr)); gap: 14px; }
+    article { border: 1px solid #9996; border-radius: 10px; padding: 14px; }
+    article.pass { border-color: #16a34a; } article.fail { border-color: #dc2626; }
+    article h2 { font-size: 15px; margin: 0 0 8px; }
+    .fixture-preview { position: relative; width: 100%; height: 260px; background: #8881; }
+    img { width: 100%; height: 100%; object-fit: contain; }
+    .recognition-overlay { position: absolute; inset: 0; width: 100%; height: 100%; }
+    .recognition-overlay :is(rect,ellipse,polyline) { fill: #2563eb18; stroke: #2563eb; stroke-width: 2; vector-effect: non-scaling-stroke; }
+    .recognition-overlay [data-role="edge"] { fill: none; stroke: #16a34a; }
+    .recognition-overlay [data-role="line"] { fill: none; stroke: #ca8a04; }
+    .recognition-overlay [data-role="text"] { fill: #8b5cf618; stroke: #8b5cf6; }
+    .recognition-overlay .is-uncertain { stroke: #dc2626; stroke-dasharray: 5 4; }
+    dl { display: grid; grid-template-columns: auto 1fr; gap: 3px 10px; margin: 10px 0 0; }
+    dt { color: #777; } dd { margin: 0; font-variant-numeric: tabular-nums; }
+    .error { color: #dc2626; white-space: pre-wrap; }
+  </style>
+</head>
+<body>
+  <h1>Reference pictures</h1>
+  <p>Every picture was drawn for this project and its content is known. The test checks shapes, connections, directions and texts.</p>
+  <p id="summary">Loading pictures …</p>
+  <div id="results" class="grid"></div>
+  <script src="vendor/tesseract/tesseract.min.js"></script>
+  <script type="module">
+    import { imageToShapes } from './js/img2shapes.js';
+    import { recognitionOverlay } from './js/recognition-review.js';
+    import { recognize, ocrAvailable } from './js/ocr.js';
+
+    const manifest = await fetch('./test/fixtures/references/manifest.json', { cache: 'no-store' }).then(r => r.json());
+    const root = document.getElementById('results');
+    const results = [];
+
+    function imageCanvas(src) {
+      return new Promise((resolve, reject) => {
+        const img = new Image();
+        img.onload = () => {
+          const canvas = document.createElement('canvas');
+          canvas.width = img.naturalWidth; canvas.height = img.naturalHeight;
+          canvas.getContext('2d').drawImage(img, 0, 0);
+          resolve(canvas);
+        };
+        img.onerror = () => reject(new Error('The picture could not be loaded.'));
+        img.src = src;
+      });
+    }
+
+    function inRange(value, range, label, errors) {
+      if (!range) return;
+      if (value < range[0] || value > range[1]) errors.push(`${label}: ${value}, expected ${range[0]}–${range[1]}`);
+    }
+
+    function labelCount(cells) {
+      const doc = new DOMParser().parseFromString(`<r>${cells}</r>`, 'text/xml');
+      return [...doc.querySelectorAll('mxCell[value]')]
+        .filter(c => (c.getAttribute('value') || '').split(/<[^>]+>/).join('').trim()).length;
+    }
+
+    function normalizedText(value) {
+      return String(value || '').normalize('NFKD').replace(/[\u0300-\u036f]/g, '')
+        .toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+    }
+
+    function textContains(actual, expected) {
+      const haystack = normalizedText(actual);
+      const needle = normalizedText(expected);
+      if (!needle) return true;
+      if ((` ${haystack} `).includes(` ${needle} `)) return true;
+      return needle.includes(' ') && haystack.replace(/ /g, '').includes(needle.replace(/ /g, ''));
+    }
+
+    function checkSemantics(scene, expected, quality, errors) {
+      const shapes = scene.objects.filter(object => object.role === 'shape'
+        && object.evidence?.structuralRole !== 'annotation');
+      const edges = scene.objects.filter(object => object.role === 'edge');
+      for (const requiredText of expected.requiredTexts || []) {
+        if (!scene.objects.some(object => textContains(object.label, requiredText))) {
+          errors.push(`Semantics: label "${requiredText}" missing`);
+        }
+      }
+      const findNode = label => shapes.find(shape => textContains(shape.label, label));
+      for (const required of expected.requiredNodes || []) {
+        const node = findNode(required.label);
+        if (!node) errors.push(`Semantics: node "${required.label}" missing`);
+        else if (required.type && node.shapeType !== required.type) {
+          errors.push(`Semantics: "${required.label}" is ${node.shapeType}, expected ${required.type}`);
+        }
+      }
+      for (const required of expected.requiredEdges || []) {
+        const source = findNode(required.source), target = findNode(required.target);
+        if (!source || !target) continue;
+        const match = edges.find(edge => {
+          const forward = edge.sourceId === source.id && edge.targetId === target.id;
+          const reverse = edge.sourceId === target.id && edge.targetId === source.id;
+          const pairMatches = required.directed ? forward : (forward || reverse);
+          return pairMatches && textContains(edge.label, required.label || '')
+            && (!required.directed || edge.evidence?.hasArrow);
+        });
+        if (!match) errors.push(`Semantics: relation "${required.source} → ${required.target}${required.label ? ` (${required.label})` : ''}" missing or wrong`);
+      }
+      if (expected.arrowRatioMin != null && edges.length) {
+        const arrowRatio = edges.filter(edge => edge.evidence?.hasArrow).length / edges.length;
+        if (arrowRatio < expected.arrowRatioMin) errors.push(`Arrow coverage: ${(arrowRatio * 100).toFixed(0)}%, expected at least ${expected.arrowRatioMin * 100}%`);
+      }
+      if (expected.structuralIntegrityMin != null
+          && (quality.metrics?.structuralIntegrity ?? 0) < expected.structuralIntegrityMin) {
+        errors.push(`Structural integrity: ${Math.round((quality.metrics?.structuralIntegrity || 0) * 100)}%, expected at least ${expected.structuralIntegrityMin * 100}%`);
+      }
+      if (expected.annotationIsolation) {
+        const annotationIds = new Set(scene.objects.filter(object => object.role === 'shape'
+          && object.evidence?.structuralRole === 'annotation').map(object => object.id));
+        if (!annotationIds.size) errors.push('Semantics: the legend/annotation was not recognized as an area of its own');
+        if (edges.some(edge => annotationIds.has(edge.sourceId) || annotationIds.has(edge.targetId))) {
+          errors.push('Semantics: an annotation wrongly became part of the relation graph');
+        }
+        const recommended = (scene.hypotheses || []).find(hypothesis => hypothesis.recommended);
+        if (recommended && recommended.objectIds.some(id => annotationIds.has(id))) {
+          errors.push('Semantics: the recommended main structure contains objects of the legend');
+        }
+      }
+    }
+
+    async function runFixture(fixture) {
+      const article = document.createElement('article');
+      article.innerHTML = `<h2>${fixture.title}</h2><div class="fixture-preview"><img alt="${fixture.title}" src="test/fixtures/references/${fixture.file}"></div><p>Running …</p>`;
+      root.appendChild(article);
+      const started = performance.now();
+      try {
+        const canvas = await imageCanvas(`test/fixtures/references/${fixture.file}`);
+        const result = await imageToShapes(canvas, { ocr: ocrAvailable() ? recognize : null });
+        const { stats, cells, quality = {} } = result;
+        const scene = result.scene || { objects: [] };
+        if (result.scene) article.querySelector('.fixture-preview').appendChild(recognitionOverlay(result.scene));
+        const labels = stats.labels ?? labelCount(cells);
+        const uncertainRatio = quality.uncertainRatio ?? 0;
+        const errors = [];
+        if (stats.mode !== fixture.expected.mode) errors.push(`Mode: ${stats.mode}, expected ${fixture.expected.mode}`);
+        inRange(stats.shapes, fixture.expected.shapes, 'Shapes', errors);
+        inRange(stats.contours, fixture.expected.contours, 'Contours', errors);
+        inRange(stats.edges, fixture.expected.edges, 'Edges', errors);
+        inRange(stats.freeLines, fixture.expected.freeLines, 'Free lines', errors);
+        if (labels < fixture.expected.labelsMin) errors.push(`Labels: ${labels}, expected at least ${fixture.expected.labelsMin}`);
+        if ((scene.hypotheses || []).length < (fixture.expected.hypothesesMin || 0)) errors.push(`Structure hypotheses: ${(scene.hypotheses || []).length}, expected at least ${fixture.expected.hypothesesMin}`);
+        if (uncertainRatio > fixture.expected.uncertainRatioMax) errors.push(`Uncertain share: ${(uncertainRatio * 100).toFixed(0)}%, at most ${fixture.expected.uncertainRatioMax * 100}%`);
+        checkSemantics(scene, fixture.expected, quality, errors);
+        const ms = Math.round(performance.now() - started);
+        const ok = errors.length === 0;
+        article.className = ok ? 'pass' : 'fail';
+        const typeCounts = scene.objects.reduce((map, object) => {
+          const key = object.role === 'shape' ? object.shapeType : object.role;
+          map[key] = (map[key] || 0) + 1;
+          return map;
+        }, {});
+        const uncertain = scene.objects.filter(object => object.confidence < 0.62)
+          .slice(0, 30).map(object => `${object.role}/${object.shapeType || ''} ${Math.round(object.confidence * 100)}% ${object.sourceBox ? `${Math.round(object.sourceBox.w)}×${Math.round(object.sourceBox.h)}` : ''} ${object.evidence ? `h${+object.evidence.hollow}/r${+object.evidence.fromRegion}/s${+object.evidence.fromSurface}/d${object.evidence.sourceDensity == null ? '-' : object.evidence.sourceDensity.toFixed(2)}` : ''} ${object.label || ''}`);
+        article.querySelector('p').outerHTML = `<dl><dt>Status</dt><dd>${ok ? 'PASS' : 'FAIL'}</dd><dt>Structure</dt><dd>${stats.shapes} shapes, ${stats.edges} edges, ${stats.freeLines} lines</dd><dt>Text/contours</dt><dd>${labels} labels, ${stats.contours} contours</dd><dt>Hypotheses</dt><dd>${(scene.hypotheses || []).map(item => `${item.name}${item.recommended ? ' (recommended)' : ''}: ${item.objectIds.length}`).join(', ') || 'none'}</dd><dt>Quality</dt><dd>${Math.round((quality.score ?? 1) * 100)}%, ${Math.round(uncertainRatio * 100)}% uncertain</dd><dt>Types</dt><dd>${Object.entries(typeCounts).map(([key,value]) => `${key}:${value}`).join(', ')}</dd><dt>Hierarchy</dt><dd>${(scene.hierarchy || []).length} relations</dd><dt>Run time</dt><dd>${ms} ms</dd></dl>${errors.length ? `<p class="error">${errors.join('\n')}</p>` : ''}${uncertain.length ? `<details><summary>Uncertain objects</summary><pre>${uncertain.join('\n')}</pre></details>` : ''}`;
+        const objectDetails = document.createElement('details');
+        objectDetails.className = 'object-details';
+        const objectSummary = document.createElement('summary'); objectSummary.textContent = 'All recognized objects';
+        const objectPre = document.createElement('pre');
+        objectPre.textContent = scene.objects.map(object => JSON.stringify({
+          id: object.id, role: object.role, type: object.shapeType,
+          confidence: Math.round((object.confidence || 0) * 100), label: object.label,
+          box: object.sourceBox, sourceId: object.sourceId, targetId: object.targetId,
+          path: object.outputPath, evidence: object.evidence,
+        })).join('\n') + '\nOCR:\n' + (scene.ocrCandidates || []).map(candidate => JSON.stringify(candidate)).join('\n');
+        objectDetails.append(objectSummary, objectPre); article.appendChild(objectDetails);
+        results.push({ id: fixture.id, ok, stats, labels, quality, scene, ms, errors });
+      } catch (error) {
+        article.className = 'fail';
+        article.querySelector('p').className = 'error';
+        article.querySelector('p').textContent = error.message;
+        results.push({ id: fixture.id, ok: false, errors: [error.message] });
+      }
+      const passed = results.filter(r => r.ok).length;
+      document.getElementById('summary').textContent = `${passed}/${results.length} reference pictures passed`;
+    }
+
+    const only = new URLSearchParams(location.search).get('only');
+    const selectedFixtures = only ? manifest.fixtures.filter(fixture => fixture.id === only) : manifest.fixtures;
+    for (const fixture of selectedFixtures) await runFixture(fixture);
+    const allPass = results.length === selectedFixtures.length && results.every(r => r.ok);
+    document.getElementById('summary').textContent = `${results.filter(r => r.ok).length}/${results.length} reference pictures passed, finished`;
+    document.title = `REFERENCES-DONE: ${allPass ? 'ALL-PASS' : 'HAS-FAIL'}`;
+    window.referenceResults = results;
+  </script>
+</body>
+</html>
